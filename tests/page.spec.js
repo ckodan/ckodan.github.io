@@ -6,11 +6,15 @@ const { test, expect } = require("@playwright/test");
 const PAGE = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
 
 let errors;
+let outsideRequests;
 
 async function openSheet(page) {
   page.on("pageerror", (error) => errors.push(error.message));
-  // Skip the icon font, so the tests don't need the internet
-  await page.route(/^https?:/, (route) => route.abort());
+  // The page should work without the internet
+  await page.route(/^https?:/, (route) => {
+    outsideRequests.push(route.request().url());
+    return route.abort();
+  });
   await page.goto(PAGE);
 }
 
@@ -23,11 +27,13 @@ async function reopenSheet(page) {
 
 test.beforeEach(async ({ page }) => {
   errors = [];
+  outsideRequests = [];
   await openSheet(page);
 });
 
 test.afterEach(() => {
   expect(errors).toEqual([]);
+  expect(outsideRequests).toEqual([]);
 });
 
 test("an empty sheet shows no scores", async ({ page }) => {
@@ -364,9 +370,10 @@ test("every field is named after its row and column", async ({ page }) => {
   }
 });
 
-test("the arrows above the columns have names", async ({ page }) => {
-  for (const name of ["Down", "Up and down", "Up"]) {
-    await expect(page.getByRole("img", { name, exact: true })).toHaveCount(1);
+test("the arrows above the columns show and have names", async ({ page }) => {
+  // \uFE0E asks for a plain arrow instead of an emoji
+  for (const [name, arrow] of [["Down", "↓"], ["Up and down", "↕\uFE0E"], ["Up", "↑"]]) {
+    await expect(page.getByRole("img", { name, exact: true })).toHaveText(arrow);
   }
 });
 
@@ -486,4 +493,14 @@ test("the field you move to is never behind the headings", async ({ page }) => {
     expect(gap).toBeGreaterThanOrEqual(0);
   }
   await expect(page.locator("#c-one-f-one")).toBeFocused();
+});
+
+test("the browser tab has an icon that opens", async ({ page }) => {
+  const width = await page.locator('link[rel="icon"]').evaluate(async (link) => {
+    const icon = new Image();
+    icon.src = link.href;
+    await icon.decode();
+    return icon.width;
+  });
+  expect(width).toBeGreaterThan(0);
 });
