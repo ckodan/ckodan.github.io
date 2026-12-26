@@ -31,6 +31,13 @@ input[type="text"], input[type="number"] {
   border: none;
 }
 
+/* An impossible score. Crossed out too, so it doesn't depend on seeing red. */
+input[aria-invalid="true"] {
+  color: #b00020;
+  background: #ffd6d6;
+  text-decoration: line-through;
+}
+
 /* TURNS OFF ARROWS IN INPUT FIELDS */
 input[type=number]::-webkit-inner-spin-button, 
 input[type=number]::-webkit-outer-spin-button { 

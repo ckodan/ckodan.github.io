@@ -75,21 +75,103 @@ test("a full sheet adds up in every column", async ({ page }) => {
 
   for (const [index, column] of names.entries()) {
     // Different numbers in each column, so mixed-up columns are noticed
-    for (const row of names) await fill(`c-${column}-f-${row}`, index + 1);
+    const n = index + 1;
+    for (const [rowIndex, row] of names.entries()) await fill(`c-${column}-f-${row}`, index * (rowIndex + 1));
     await fill(`max-c-${column}-f-one`, 20 + index);
     await fill(`min-c-${column}-f-one`, 10);
-    for (const row of names.slice(0, 5)) await fill(`big-c-${column}-f-${row}`, 10 * (index + 1));
+    await fill(`big-c-${column}-f-one`, 66);
+    await fill(`big-c-${column}-f-two`, 3 * n + 20);
+    await fill(`big-c-${column}-f-three`, 5 * n + 30);
+    await fill(`big-c-${column}-f-four`, 4 * n + 40);
+    await fill(`big-c-${column}-f-five`, 5 * n + 50);
   }
   expect(await page.locator("input").count()).toBe(filled);
 
   for (const [index, column] of names.entries()) {
-    const n = index + 1;
-    await expect(page.locator(`#c-${column}-score`)).toHaveText(String(6 * n));
-    await expect(page.locator(`#maxMin-c-${column}-score`)).toHaveText(String((10 + index) * n));
-    await expect(page.locator(`#big-c-${column}-score`)).toHaveText(String(50 * n));
+    await expect(page.locator(`#c-${column}-score`)).toHaveText(["0", "21", "42", "93", "114", "135"][index]);
+    await expect(page.locator(`#maxMin-c-${column}-score`)).toHaveText(["0", "11", "24", "39", "56", "75"][index]);
+    await expect(page.locator(`#big-c-${column}-score`)).toHaveText(["223", "240", "257", "274", "291", "308"][index]);
   }
-  // 126 from the rows, 280 from MAX/MIN, 1050 from the big scores
-  await expect(page.locator("#final-score")).toHaveText("1456");
+  await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+  // 405 from the rows, 205 from MAX/MIN, 1593 from the big scores
+  await expect(page.locator("#final-score")).toHaveText("2203");
+});
+
+test("an impossible score turns red and isn't counted", async ({ page }) => {
+  await page.fill("#c-one-f-six", "24");
+  for (const [id, score] of [
+    ["c-one-f-four", "7"],
+    ["c-one-f-one", "-5"],
+    ["max-c-one-f-one", "31"],
+    ["min-c-one-f-one", "0"],
+    ["big-c-six-f-one", "50"],
+    ["big-c-six-f-five", "999"],
+  ]) {
+    const field = page.locator(`#${id}`);
+    const normal = await field.evaluate((input) => getComputedStyle(input).backgroundColor);
+    await field.fill(score);
+    await field.blur();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).not.toHaveCSS("background-color", normal);
+    await expect(field).toHaveValue(score);
+    await expect(page.locator("#final-score")).toHaveText("24");
+  }
+  await expect(page.locator("#c-one-f-six")).not.toHaveAttribute("aria-invalid");
+});
+
+test("a half typed score isn't red and isn't counted yet", async ({ page }) => {
+  const field = page.locator("#c-one-f-six");
+  await field.pressSequentially("1");
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(page.locator("#final-score")).toHaveText("");
+
+  await field.pressSequentially("2");
+  await field.blur();
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(page.locator("#final-score")).toHaveText("12");
+});
+
+test("correcting an impossible score makes it count", async ({ page }) => {
+  const field = page.locator("#big-c-one-f-one");
+  await field.fill("67");
+  await field.blur();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+
+  await field.fill("66");
+  await field.blur();
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(page.locator("#final-score")).toHaveText("66");
+});
+
+test("something that isn't a number turns red", async ({ page }) => {
+  const field = page.locator("#c-one-f-six");
+  await field.pressSequentially("-");
+  await field.blur();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#final-score")).toHaveText("");
+});
+
+test("every field except MAX and MIN can be crossed out with a 0", async ({ page }) => {
+  for (const field of await page.locator("input").all()) await field.fill("0");
+  await page.locator("#new-game").focus();
+  const red = await page.locator("[aria-invalid]").evaluateAll((inputs) => inputs.map((input) => input.id));
+  expect(red).toHaveLength(12);
+  for (const id of red) expect(id).toMatch(/^(max|min)-/);
+  await expect(page.locator("#final-score")).toHaveText("0");
+});
+
+test("an old saved game with an impossible score still opens", async ({ page }) => {
+  await page.evaluate(() =>
+    localStorage.setItem("jamb-game", JSON.stringify({ "c-one-f-six": "24", "c-one-f-five": "999" }))
+  );
+  const reopened = await reopenSheet(page);
+  await expect(reopened.locator("#c-one-f-five")).toHaveValue("999");
+  await expect(reopened.locator("#c-one-f-five")).toHaveAttribute("aria-invalid", "true");
+  await expect(reopened.locator("#final-score")).toHaveText("24");
+
+  reopened.once("dialog", (dialog) => dialog.accept());
+  await reopened.getByRole("button", { name: "New game" }).click();
+  await expect(reopened.locator("[aria-invalid]")).toHaveCount(0);
 });
 
 // Phones upright and sideways, and a large screen
@@ -105,9 +187,11 @@ for (const screen of SCREENS) {
   test(`labels and scores fit at ${screen.width}x${screen.height}`, async ({ page }) => {
     await page.setViewportSize(screen);
     for (const column of ["one", "two", "three", "four", "five", "six"]) {
-      await page.fill(`#big-c-${column}-f-five`, "200");
+      await page.fill(`#big-c-${column}-f-one`, "66");
+      await page.fill(`#big-c-${column}-f-four`, "64");
+      await page.fill(`#big-c-${column}-f-five`, "80");
     }
-    await expect(page.locator("#final-score")).toHaveText("1200");
+    await expect(page.locator("#final-score")).toHaveText("1260");
 
     // Compare the text itself with its cell, because the <p> can be wider than the text
     const texts = await page.locator("p").evaluateAll((labels) =>

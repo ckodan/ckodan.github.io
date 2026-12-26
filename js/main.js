@@ -7,10 +7,27 @@ const BIG_ROWS = ["one", "two", "three", "four", "five"];
 const SAVED_GAME = "jamb-game";
 const fields = document.querySelectorAll("input");
 
-// The number in a field, or null if it is empty
+// "c-two-f-five" is in row "five", "big-c-two-f-one" in row "big-one"
+function rowOf(field) {
+  return field.id.replace(/c-[a-z]+-f-/, "");
+}
+
+function isImpossible(field) {
+  // badInput: something that isn't a number, such as "-"
+  if (field.validity.badInput) return true;
+  return field.value !== "" && !isPossibleScore(rowOf(field), Number(field.value));
+}
+
+// The score in a field, or null if it is empty or impossible
 function readField(id) {
-  const value = document.getElementById(id).value;
-  return value === "" ? null : Number(value);
+  const field = document.getElementById(id);
+  return field.value === "" || isImpossible(field) ? null : Number(field.value);
+}
+
+// Shows an impossible score in red (see main.css)
+function markField(field) {
+  if (isImpossible(field)) field.setAttribute("aria-invalid", "true");
+  else field.removeAttribute("aria-invalid");
 }
 
 function showScore(id, score) {
@@ -70,6 +87,7 @@ function showSavedGame() {
   if (game !== null) {
     for (const field of fields) field.value = game[field.id] ?? "";
   }
+  fields.forEach(markField);
   updateScores();
 }
 
@@ -78,14 +96,18 @@ function startNewGame() {
   if (!isEmpty && !confirm("Start a new game? This clears the whole sheet.")) return;
 
   for (const field of fields) field.value = "";
+  fields.forEach(markField);
   saveGame();
   updateScores();
 }
 
-document.addEventListener("input", () => {
+document.addEventListener("input", (event) => {
+  // Not red while typing, because "1" can be the start of "12"
+  event.target.removeAttribute("aria-invalid");
   saveGame();
   updateScores();
 });
+for (const field of fields) field.addEventListener("blur", () => markField(field));
 document.getElementById("new-game").addEventListener("click", startNewGame);
 
 // Show the game right away, so typing early can't replace it with an empty sheet
