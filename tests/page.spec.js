@@ -103,7 +103,7 @@ test("an impossible score turns red and isn't counted", async ({ page }) => {
     ["c-one-f-four", "7"],
     ["c-one-f-one", "-5"],
     ["max-c-one-f-one", "31"],
-    ["min-c-one-f-one", "-1"],
+    ["min-c-one-f-one", "0"],
     ["big-c-six-f-one", "50"],
     ["big-c-six-f-five", "999"],
   ]) {
@@ -151,10 +151,12 @@ test("something that isn't a number turns red", async ({ page }) => {
   await expect(page.locator("#final-score")).toHaveText("");
 });
 
-test("every field can be crossed out with a 0", async ({ page }) => {
+test("every field except MAX and MIN can be crossed out with a 0", async ({ page }) => {
   for (const field of await page.locator("input").all()) await field.fill("0");
   await page.locator("#new-game").focus();
-  await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+  const red = await page.locator("[aria-invalid]").evaluateAll((inputs) => inputs.map((input) => input.id));
+  expect(red).toHaveLength(12);
+  for (const id of red) expect(id).toMatch(/^(max|min)-/);
   await expect(page.locator("#final-score")).toHaveText("0");
 });
 

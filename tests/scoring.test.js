@@ -17,10 +17,10 @@ test("rows 1 to 6 accept only their own number, up to five times", () => {
   assert.deepEqual(acceptedScores("six"), [0, 6, 12, 18, 24, 30]);
 });
 
-test("MAX and MIN accept everything from 0 to 30", () => {
-  const upTo30 = Array.from({ length: 31 }, (_, index) => index);
-  assert.deepEqual(acceptedScores("max-one"), upTo30);
-  assert.deepEqual(acceptedScores("min-one"), upTo30);
+test("MAX and MIN accept everything from 5 to 30, but not 0", () => {
+  const from5To30 = Array.from({ length: 26 }, (_, index) => 5 + index);
+  assert.deepEqual(acceptedScores("max-one"), from5To30);
+  assert.deepEqual(acceptedScores("min-one"), from5To30);
 });
 
 test("MAX 30, MIN 5 and five 1s make 125", () => {
