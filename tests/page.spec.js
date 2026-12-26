@@ -7,12 +7,23 @@ const PAGE = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
 
 let errors;
 
-test.beforeEach(async ({ page }) => {
-  errors = [];
+async function openSheet(page) {
   page.on("pageerror", (error) => errors.push(error.message));
   // Skip the icon font, so the tests don't need the internet
   await page.route(/^https?:/, (route) => route.abort());
   await page.goto(PAGE);
+}
+
+// A new tab, because on a reload the browser can put numbers back by itself
+async function reopenSheet(page) {
+  const tab = await page.context().newPage();
+  await openSheet(tab);
+  return tab;
+}
+
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  await openSheet(page);
 });
 
 test.afterEach(() => {
@@ -132,4 +143,123 @@ test("the page wrapper is as tall as the sheet", async ({ page }) => {
   const wrap = await page.locator("#wrap").boundingBox();
   const total = await page.locator("#container-final-score").boundingBox();
   expect(wrap.y + wrap.height).toBeGreaterThanOrEqual(total.y + total.height);
+});
+
+test("the game is still there when the page is opened again", async ({ page }) => {
+  await page.fill("#c-one-f-six", "24");
+  await page.fill("#big-c-six-f-five", "0");
+  await page.fill("#big-c-two-f-one", "66");
+  await page.fill("#big-c-two-f-one", "");
+
+  const reopened = await reopenSheet(page);
+  await expect(reopened.locator("#c-one-f-six")).toHaveValue("24");
+  await expect(reopened.locator("#big-c-six-f-five")).toHaveValue("0");
+  await expect(reopened.locator("#big-c-two-f-one")).toHaveValue("");
+  await expect(reopened.locator("#c-one-score")).toHaveText("24");
+  await expect(reopened.locator("#final-score")).toHaveText("24");
+});
+
+test("a reload keeps the game and doesn't ask anything", async ({ page }) => {
+  let questions = 0;
+  page.on("dialog", (dialog) => {
+    questions += 1;
+    return dialog.accept();
+  });
+  await page.locator("#c-one-f-six").pressSequentially("24");
+  await page.reload();
+  await expect(page.locator("#c-one-f-six")).toHaveValue("24");
+  await expect(page.locator("#final-score")).toHaveText("24");
+  expect(questions).toBe(0);
+});
+
+test("two open tabs show the same game", async ({ page }) => {
+  const second = await reopenSheet(page);
+  await page.fill("#c-one-f-six", "24");
+  await expect(second.locator("#c-one-f-six")).toHaveValue("24");
+
+  await second.fill("#c-two-f-six", "18");
+  await expect(page.locator("#final-score")).toHaveText("42");
+});
+
+test("New game clears the sheet and the saved game", async ({ page }) => {
+  await page.fill("#c-one-f-six", "24");
+  await page.fill("#big-c-six-f-five", "80");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "New game" }).click();
+
+  for (const sheet of [page, await reopenSheet(page)]) {
+    await expect(sheet.locator("#c-one-f-six")).toHaveValue("");
+    await expect(sheet.locator("#big-c-six-f-five")).toHaveValue("");
+    await expect(sheet.locator("#c-one-score")).toHaveText("");
+    await expect(sheet.locator("#final-score")).toHaveText("");
+  }
+});
+
+test("saying no to New game keeps everything", async ({ page }) => {
+  await page.fill("#c-one-f-six", "24");
+
+  let questions = 0;
+  page.on("dialog", (dialog) => {
+    questions += 1;
+    return dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "New game" }).click();
+  expect(questions).toBe(1);
+
+  for (const sheet of [page, await reopenSheet(page)]) {
+    await expect(sheet.locator("#c-one-f-six")).toHaveValue("24");
+    await expect(sheet.locator("#final-score")).toHaveText("24");
+  }
+});
+
+test("New game doesn't ask when the sheet is empty", async ({ page }) => {
+  let questions = 0;
+  page.on("dialog", (dialog) => {
+    questions += 1;
+    return dialog.accept();
+  });
+  await page.getByRole("button", { name: "New game" }).click();
+  expect(questions).toBe(0);
+});
+
+test("the sheet works when the browser blocks saving", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto(PAGE);
+  await page.fill("#c-one-f-six", "24");
+  await expect(page.locator("#final-score")).toHaveText("24");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "New game" }).click();
+  await expect(page.locator("#c-one-f-six")).toHaveValue("");
+  await expect(page.locator("#final-score")).toHaveText("");
+});
+
+for (const damaged of ["not a game", "null", "5", '{"c-one-f-six":"abc"}']) {
+  test(`the sheet works when the saved game is damaged: ${damaged}`, async ({ page }) => {
+    await page.evaluate((text) => localStorage.setItem("jamb-game", text), damaged);
+    const reopened = await reopenSheet(page);
+    await expect(reopened.locator("#final-score")).toHaveText("");
+
+    await reopened.fill("#c-one-f-six", "24");
+    await expect(reopened.locator("#final-score")).toHaveText("24");
+    const again = await reopenSheet(reopened);
+    await expect(again.locator("#final-score")).toHaveText("24");
+  });
+}
+
+test("the New game button is below the sheet and easy to tap on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const button = await page.getByRole("button", { name: "New game" }).boundingBox();
+  const total = await page.locator("#container-final-score").boundingBox();
+  expect(button.y).toBeGreaterThanOrEqual(total.y + total.height + 8);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(button.x).toBeGreaterThanOrEqual(0);
+  expect(button.x + button.width).toBeLessThanOrEqual(390);
 });
