@@ -12,7 +12,7 @@ function rowOf(field) {
   return field.id.replace(/c-[a-z]+-f-/, "");
 }
 
-function isImpossible(field) {
+function hasImpossibleScore(field) {
   // badInput: something that isn't a number, such as "-"
   if (field.validity.badInput) return true;
   return field.value !== "" && !isPossibleScore(rowOf(field), Number(field.value));
@@ -21,12 +21,25 @@ function isImpossible(field) {
 // The score in a field, or null if it is empty or impossible
 function readField(id) {
   const field = document.getElementById(id);
-  return field.value === "" || isImpossible(field) ? null : Number(field.value);
+  return field.value === "" || hasImpossibleScore(field) ? null : Number(field.value);
 }
 
-// Shows an impossible score in red (see main.css)
+// MAX and MIN of a column are checked together, every other field on its own
+function checkedTogether(field) {
+  const id = field.id.replace(/^(max|min)-/, "");
+  if (id === field.id) return [field];
+  return [document.getElementById(`max-${id}`), document.getElementById(`min-${id}`)];
+}
+
+function isWrong(field) {
+  if (hasImpossibleScore(field)) return true;
+  const [max, min] = checkedTogether(field);
+  return min !== undefined && isMaxBelowMin(readField(max.id), readField(min.id));
+}
+
+// Shows a wrong score in red (see main.css)
 function markField(field) {
-  if (isImpossible(field)) field.setAttribute("aria-invalid", "true");
+  if (isWrong(field)) field.setAttribute("aria-invalid", "true");
   else field.removeAttribute("aria-invalid");
 }
 
@@ -103,11 +116,13 @@ function startNewGame() {
 
 document.addEventListener("input", (event) => {
   // Not red while typing, because "1" can be the start of "12"
-  event.target.removeAttribute("aria-invalid");
+  for (const field of checkedTogether(event.target)) {
+    if (field === event.target || !hasImpossibleScore(field)) field.removeAttribute("aria-invalid");
+  }
   saveGame();
   updateScores();
 });
-for (const field of fields) field.addEventListener("blur", () => markField(field));
+for (const field of fields) field.addEventListener("blur", () => checkedTogether(field).forEach(markField));
 document.getElementById("new-game").addEventListener("click", startNewGame);
 
 // Show the game right away, so typing early can't replace it with an empty sheet

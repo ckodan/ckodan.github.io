@@ -399,3 +399,40 @@ test("the field you're in has a clear outline, also when it's red", async ({ pag
   // Inside the field, where the next cell can't cover it
   await expect(field).toHaveCSS("outline-offset", "-3px");
 });
+
+test("MAX lower than MIN turns both red and isn't counted", async ({ page }) => {
+  const max = page.locator("#max-c-two-f-one");
+  const min = page.locator("#min-c-two-f-one");
+  await page.fill("#c-two-f-one", "3");
+  await max.fill("10");
+  await min.fill("15");
+  // Not red while still typing
+  await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+  await min.blur();
+  await expect(max).toHaveAttribute("aria-invalid", "true");
+  await expect(min).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("[aria-invalid]")).toHaveCount(2);
+  await expect(page.locator("#maxMin-c-two-score")).toHaveText("");
+  await expect(page.locator("#final-score")).toHaveText("3");
+
+  // A saved game shows it too
+  const reopened = await reopenSheet(page);
+  await expect(reopened.locator("[aria-invalid]")).toHaveCount(2);
+
+  // Correcting one of them clears both
+  await max.fill("25");
+  await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+  await max.blur();
+  await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+  await expect(page.locator("#maxMin-c-two-score")).toHaveText("30");
+  await expect(page.locator("#final-score")).toHaveText("33");
+});
+
+test("an impossible MAX stays red while MIN is typed", async ({ page }) => {
+  await page.fill("#max-c-two-f-one", "31");
+  await page.fill("#min-c-two-f-one", "10");
+  await expect(page.locator("#max-c-two-f-one")).toHaveAttribute("aria-invalid", "true");
+  await page.locator("#min-c-two-f-one").blur();
+  await expect(page.locator("#max-c-two-f-one")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#min-c-two-f-one")).not.toHaveAttribute("aria-invalid");
+});
