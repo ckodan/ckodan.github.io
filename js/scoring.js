@@ -54,9 +54,14 @@ function upperScore(values) {
   return points >= BONUS_FROM ? points + BONUS : points;
 }
 
+// MAX lower than MIN is a mistake. The same number in both is fine.
+function isMaxBelowMin(max, min) {
+  return max !== null && min !== null && max < min;
+}
+
 // (MAX - MIN) x the "1" row. An empty MIN is not a 0, so wait for both.
 function maxMinScore(max, min, ones) {
-  if (max === null || min === null) return null;
+  if (max === null || min === null || isMaxBelowMin(max, min)) return null;
   return (max - min) * (ones ?? 0);
 }
 
@@ -67,5 +72,5 @@ function sumScore(values) {
 
 // Lets the tests load this file in Node.js. Browsers skip it.
 if (typeof module !== "undefined") {
-  module.exports = { isPossibleScore, upperScore, maxMinScore, sumScore };
+  module.exports = { isPossibleScore, isMaxBelowMin, upperScore, maxMinScore, sumScore };
 }

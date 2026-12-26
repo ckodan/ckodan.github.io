@@ -1,7 +1,7 @@
 // Tests the scoring rules on their own. Run with: npm run test:scoring
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { isPossibleScore, upperScore, maxMinScore, sumScore } = require("../js/scoring.js");
+const { isPossibleScore, isMaxBelowMin, upperScore, maxMinScore, sumScore } = require("../js/scoring.js");
 
 // Every score from -100 to 200 that a row accepts
 function acceptedScores(row) {
@@ -58,7 +58,21 @@ test("empty rows are skipped", () => {
 
 test("MAX minus MIN is multiplied by the 1 row", () => {
   assert.equal(maxMinScore(25, 10, 3), 45);
-  assert.equal(maxMinScore(10, 15, 2), -10);
+});
+
+test("MAX lower than MIN is wrong and has no score", () => {
+  assert.equal(isMaxBelowMin(10, 15), true);
+  assert.equal(maxMinScore(10, 15, 2), null);
+});
+
+test("the same MAX and MIN is fine and worth 0", () => {
+  assert.equal(isMaxBelowMin(15, 15), false);
+  assert.equal(maxMinScore(15, 15, 2), 0);
+});
+
+test("MAX and MIN aren't compared until both are filled in", () => {
+  assert.equal(isMaxBelowMin(10, null), false);
+  assert.equal(isMaxBelowMin(null, 10), false);
 });
 
 test("MAX/MIN has no score until both are filled in", () => {
