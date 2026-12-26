@@ -5,7 +5,7 @@ const BONUS_FROM = 60;
 const BONUS = 30;
 
 const DICE = [1, 2, 3, 4, 5, 6];
-const FIVE_DICE_SUMS = Array.from({ length: 26 }, (_, index) => 5 + index); // 5 to 30
+const UP_TO_30 = Array.from({ length: 31 }, (_, index) => index); // 0 to 30
 
 // The scores each row can have, besides 0 for a row that is crossed out.
 // The names match the ids in index.html: "big-c-two-f-one" is in row "big-one".
@@ -16,8 +16,9 @@ const POSSIBLE_SCORES = {
   "four": timesUpToFive(4),
   "five": timesUpToFive(5),
   "six": timesUpToFive(6),
-  "max-one": FIVE_DICE_SUMS,
-  "min-one": FIVE_DICE_SUMS,
+  // MAX and MIN: anything up to five sixes
+  "max-one": UP_TO_30,
+  "min-one": UP_TO_30,
   // KENTA: thrown in the first, second or third throw
   "big-one": [66, 56, 46],
   // TRILING: three the same, plus 20

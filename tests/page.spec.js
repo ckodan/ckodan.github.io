@@ -103,7 +103,7 @@ test("an impossible score turns red and isn't counted", async ({ page }) => {
     ["c-one-f-four", "7"],
     ["c-one-f-one", "-5"],
     ["max-c-one-f-one", "31"],
-    ["min-c-one-f-one", "4"],
+    ["min-c-one-f-one", "-1"],
     ["big-c-six-f-one", "50"],
     ["big-c-six-f-five", "999"],
   ]) {
