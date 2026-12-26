@@ -436,3 +436,17 @@ test("an impossible MAX stays red while MIN is typed", async ({ page }) => {
   await expect(page.locator("#max-c-two-f-one")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#min-c-two-f-one")).not.toHaveAttribute("aria-invalid");
 });
+
+test("fields have no arrows in Firefox and use the page's font", async ({ page }) => {
+  const pageFont = await page.locator("body").evaluate((body) => getComputedStyle(body).fontFamily);
+  const fields = await page.locator("input").evaluateAll((inputs) =>
+    inputs.map((input) => {
+      const style = getComputedStyle(input);
+      return { id: input.id, appearance: style.appearance, font: style.fontFamily };
+    })
+  );
+  expect(fields.length).toBe(78);
+  for (const field of fields) {
+    expect(field).toEqual({ id: field.id, appearance: "textfield", font: pageFont });
+  }
+});
