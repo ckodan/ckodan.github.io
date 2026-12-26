@@ -80,3 +80,56 @@ test("a full sheet adds up in every column", async ({ page }) => {
   // 126 from the rows, 280 from MAX/MIN, 1050 from the big scores
   await expect(page.locator("#final-score")).toHaveText("1456");
 });
+
+// Phones upright and sideways, and a large screen
+const SCREENS = [
+  { width: 320, height: 568 },
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 1920, height: 1080 },
+];
+
+for (const screen of SCREENS) {
+  test(`labels and scores fit at ${screen.width}x${screen.height}`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    for (const column of ["one", "two", "three", "four", "five", "six"]) {
+      await page.fill(`#big-c-${column}-f-five`, "200");
+    }
+    await expect(page.locator("#final-score")).toHaveText("1200");
+
+    // Compare the text itself with its cell, because the <p> can be wider than the text
+    const texts = await page.locator("p").evaluateAll((labels) =>
+      labels
+        .filter((label) => label.textContent.trim() !== "")
+        .map((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const text = range.getBoundingClientRect();
+          const cell = label.parentElement.getBoundingClientRect();
+          return {
+            name: label.textContent.trim(),
+            spaceLeft: text.left - cell.left,
+            spaceRight: cell.right - text.right,
+            offCentre: Math.abs((text.top + text.bottom) / 2 - (cell.top + cell.bottom) / 2),
+            fontSize: parseFloat(getComputedStyle(label).fontSize),
+          };
+        })
+    );
+
+    expect(texts.length).toBeGreaterThan(20);
+    for (const { name, spaceLeft, spaceRight, offCentre, fontSize } of texts) {
+      expect.soft(spaceLeft, `${name}: space on the left`).toBeGreaterThanOrEqual(0);
+      expect.soft(spaceRight, `${name}: space on the right`).toBeGreaterThanOrEqual(0);
+      expect.soft(offCentre, `${name}: distance from the middle`).toBeLessThanOrEqual(2);
+      expect.soft(fontSize, `${name}: text size`).toBeGreaterThanOrEqual(10);
+    }
+  });
+}
+
+test("the page wrapper is as tall as the sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const wrap = await page.locator("#wrap").boundingBox();
+  const total = await page.locator("#container-final-score").boundingBox();
+  expect(wrap.y + wrap.height).toBeGreaterThanOrEqual(total.y + total.height);
+});
