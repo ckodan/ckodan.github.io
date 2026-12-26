@@ -475,7 +475,7 @@ test("the headings stay visible above their columns while scrolling", async ({ p
   // Each heading is above its own column
   const left = (cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left));
   const headingCells = await page.locator("#headings > div").evaluateAll(left);
-  const lastRow = await page.locator("#container-big-scores .five > div").evaluateAll(left);
+  const lastRow = await page.locator("#container-big-scores .score > div").evaluateAll(left);
   expect(headingCells).toHaveLength(7);
   expect(headingCells).toEqual(lastRow);
 });
@@ -503,4 +503,14 @@ test("the browser tab has an icon that opens", async ({ page }) => {
     return icon.width;
   });
   expect(width).toBeGreaterThan(0);
+});
+
+test("the sheet fills a phone and stops at 900 pixels in the middle of a wide screen", async ({ page }) => {
+  for (const [screen, x, width] of [[390, 0, 390], [900, 0, 900], [1920, 510, 900]]) {
+    await page.setViewportSize({ width: screen, height: 800 });
+    for (const part of ["#headings", "#container-columns", "#container-max-min", "#container-big-scores"]) {
+      const box = await page.locator(part).boundingBox();
+      expect.soft({ x: box.x, width: box.width }, `${part} at ${screen}`).toEqual({ x, width });
+    }
+  }
 });
