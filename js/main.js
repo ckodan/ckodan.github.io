@@ -1,11 +1,11 @@
-window.onbeforeunload = function (e) {
-  return "Please click 'Stay on this Page' if you did this unintentionally";
-};
-
 // These names are used in the ids in index.html, for example "c-two-f-five"
 const COLUMNS = ["one", "two", "three", "four", "five", "six"];
 const UPPER_ROWS = ["one", "two", "three", "four", "five", "six"];
 const BIG_ROWS = ["one", "two", "three", "four", "five"];
+
+// The name the game is saved under in the browser
+const SAVED_GAME = "jamb-game";
+const fields = document.querySelectorAll("input");
 
 // The number in a field, or null if it is empty
 function readField(id) {
@@ -45,6 +45,52 @@ function updateScores() {
   showScore("final-score", sumScore(scores));
 }
 
-document.addEventListener("input", updateScores);
+function saveGame() {
+  const game = {};
+  for (const field of fields) game[field.id] = field.value;
+  try {
+    localStorage.setItem(SAVED_GAME, JSON.stringify(game));
+  } catch {
+    // The browser doesn't allow saving. The sheet still works without it.
+  }
+}
+
+// The saved game, or null if there is none or it can't be read
+function loadGame() {
+  try {
+    const game = JSON.parse(localStorage.getItem(SAVED_GAME));
+    return typeof game === "object" ? game : null;
+  } catch {
+    return null;
+  }
+}
+
+function showSavedGame() {
+  const game = loadGame();
+  if (game !== null) {
+    for (const field of fields) field.value = game[field.id] ?? "";
+  }
+  updateScores();
+}
+
+function startNewGame() {
+  const isEmpty = [...fields].every((field) => field.value === "");
+  if (!isEmpty && !confirm("Start a new game? This clears the whole sheet.")) return;
+
+  for (const field of fields) field.value = "";
+  saveGame();
+  updateScores();
+}
+
+document.addEventListener("input", () => {
+  saveGame();
+  updateScores();
+});
+document.getElementById("new-game").addEventListener("click", startNewGame);
+
+// Show the game right away, so typing early can't replace it with an empty sheet
+showSavedGame();
 // Browsers can put old numbers back into the fields when a page is reopened
-window.addEventListener("pageshow", updateScores);
+window.addEventListener("pageshow", showSavedGame);
+// The game was changed in another tab
+window.addEventListener("storage", showSavedGame);
