@@ -450,3 +450,40 @@ test("fields have no arrows in Firefox and use the page's font", async ({ page }
     expect(field).toEqual({ id: field.id, appearance: "textfield", font: pageFont });
   }
 });
+
+test("the headings stay visible above their columns while scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  const headings = page.locator("#headings");
+  const before = await headings.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+
+  const after = await headings.boundingBox();
+  expect(after).toEqual({ ...before, y: 0 });
+  // The rows scroll behind them, not over them or through them
+  await expect(headings).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const onTop = await page.evaluate(() => Boolean(document.elementFromPoint(195, 25).closest("#headings")));
+  expect(onTop).toBe(true);
+
+  // Each heading is above its own column
+  const left = (cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left));
+  const headingCells = await page.locator("#headings > div").evaluateAll(left);
+  const lastRow = await page.locator("#container-big-scores .five > div").evaluateAll(left);
+  expect(headingCells).toHaveLength(7);
+  expect(headingCells).toEqual(lastRow);
+});
+
+test("the field you move to is never behind the headings", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.locator("input").last().focus();
+  const count = await page.locator("input").count();
+  for (let i = 1; i < count; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const gap = await page.evaluate(() => {
+      const headings = document.getElementById("headings").getBoundingClientRect();
+      return document.activeElement.getBoundingClientRect().top - headings.bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+  }
+  await expect(page.locator("#c-one-f-one")).toBeFocused();
+});
