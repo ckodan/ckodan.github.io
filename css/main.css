@@ -15,8 +15,6 @@ body {
   margin: 0;
   padding: 0;
   background: white;
-  width: 100%;
-  height: 100%;
 }
 
 p {
@@ -27,7 +25,7 @@ p {
   font-size: clamp(10px, 3.3vw, 20px);
 }
 
-input[type="text"], input[type="number"] {
+input {
   width: 100%;
   height: 100%;
   font-family: inherit;
@@ -51,21 +49,23 @@ input[aria-invalid="true"] {
 
 /* TURNS OFF ARROWS IN INPUT FIELDS */
 /* Firefox */
-input[type=number] {
+input {
   appearance: textfield;
 }
 
 /* Chrome, Edge and Safari */
-input[type=number]::-webkit-inner-spin-button, 
-input[type=number]::-webkit-outer-spin-button { 
-  -webkit-appearance: none; 
-  margin: 0; 
+input::-webkit-inner-spin-button,
+input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
+/* In the middle on wide screens, instead of stretching across the whole window */
 #wrap {
-  margin: 0 auto;    
+  max-width: 900px;
+  margin: 0 auto;
   display: flex;
-  flex-direction: column;  
+  flex-direction: column;
 }
 
 /* Stays at the top of the screen while scrolling */
@@ -87,33 +87,19 @@ input[type=number]::-webkit-outer-spin-button {
 #container-columns,
 #container-max-min,
 #container-big-scores {
-  width: 100%;
   margin-bottom: 2px;
-  height: auto;  
 }
 
-.one,
-.two,
-.three,
-.four,
-.five,
-.six,
-.seven,
-.score {
+.row {
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-.one > div,
-.two > div,
-.three > div,
-.four > div,
-.five > div,
-.six > div,
-.seven > div,
-.score > div {
+/* The next cell and the next row draw the missing lines */
+.row > div {
   border: 1px solid blue;
+  border-bottom: none;
   width: 14.3%;
   height: 50px;
   display: flex;
@@ -121,15 +107,23 @@ input[type=number]::-webkit-outer-spin-button {
   align-items: center;
 }
 
+.row > div:not(:last-child) {
+  border-right: none;
+}
+
 .score {
   background-color: lightblue;
 }
 
-.score.final {
-  background-color: transparent;;
+.score > div {
+  border-bottom: 1px solid blue;
 }
 
-#final-score{
+.score.final {
+  background-color: transparent;
+}
+
+#final-score {
   background-color: lightblue;
 }
 
@@ -143,25 +137,4 @@ input[type=number]::-webkit-outer-spin-button {
   background: white;
   border: 1px solid blue;
   cursor: pointer;
-}
-
-.one > div,
-.two > div,
-.three > div,
-.four > div,
-.five > div,
-.six > div,
-.seven > div {
-  border-bottom: none;  
-}
-
-.one :not(:last-child),
-.two :not(:last-child),
-.three :not(:last-child),
-.four :not(:last-child),
-.five :not(:last-child),
-.six :not(:last-child),
-.seven :not(:last-child),
-.score :not(:last-child) {
-  border-right: none;
 }
