@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+/* Keeps the field you move to from ending up behind the headings */
+html {
+  scroll-padding-top: 51px;
+}
+
 html,
 body {
   font-size: 16px;
@@ -61,6 +66,16 @@ input[type=number]::-webkit-outer-spin-button {
   margin: 0 auto;    
   display: flex;
   flex-direction: column;  
+}
+
+/* Stays at the top of the screen while scrolling */
+#headings {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  /* The line below, also while the rows scroll behind it */
+  box-shadow: 0 1px 0 blue;
 }
 
 #container-columns,
