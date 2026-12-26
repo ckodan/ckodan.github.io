@@ -28,3 +28,25 @@ jobs:
 
       - name: Check index.html for mistakes
         run: npx --yes html-validate@11.30.0 index.html
+
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install the test tools
+        run: npm ci
+
+      - name: Test the scoring rules
+        run: npm run test:scoring
+
+      - name: Test the page in Chrome
+        run: npm run test:page

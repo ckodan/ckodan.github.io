@@ -1,0 +1,12 @@
+{
+  "name": "jamb",
+  "private": true,
+  "scripts": {
+    "test": "npm run test:scoring && npm run test:page",
+    "test:scoring": "node --test tests/scoring.test.js",
+    "test:page": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
