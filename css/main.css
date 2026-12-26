@@ -27,8 +27,13 @@ input[type="text"], input[type="number"] {
   height: 100%;
   font-size: 24px;
   text-align: center;
-  outline: none;
   border: none;
+}
+
+/* The field you're in. Drawn inside the cell, so the next cell can't cover it. */
+input:focus {
+  outline: 3px solid blue;
+  outline-offset: -3px;
 }
 
 /* An impossible score. Crossed out too, so it doesn't depend on seeing red. */

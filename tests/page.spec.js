@@ -347,3 +347,55 @@ test("the New game button is below the sheet and easy to tap on a phone", async 
   expect(button.x).toBeGreaterThanOrEqual(0);
   expect(button.x + button.width).toBeLessThanOrEqual(390);
 });
+
+test("every field is named after its row and column", async ({ page }) => {
+  const columns = ["down", "up and down", "up", "N", "R", "O"];
+  // The row's name is the text you see at the start of the row
+  const fields = await page.locator("input").evaluateAll((inputs) =>
+    inputs.map((input) => {
+      const cell = input.parentElement;
+      const cells = [...cell.parentElement.children];
+      return { id: input.id, row: cells[0].textContent.trim(), column: cells.indexOf(cell) - 1 };
+    })
+  );
+  expect(fields).toHaveLength(78);
+  for (const { id, row, column } of fields) {
+    await expect(page.locator(`#${id}`)).toHaveAccessibleName(`${row}, column ${columns[column]}`);
+  }
+});
+
+test("the arrows above the columns have names", async ({ page }) => {
+  for (const name of ["Down", "Up and down", "Up"]) {
+    await expect(page.getByRole("img", { name, exact: true })).toHaveCount(1);
+  }
+});
+
+test("Tab goes across each row, then to New game", async ({ page }) => {
+  // The order you see on the screen: top to bottom, left to right
+  const expected = await page.locator("input").evaluateAll((inputs) =>
+    inputs
+      .map((input) => ({ id: input.id, box: input.getBoundingClientRect() }))
+      .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
+      .map(({ id }) => id)
+  );
+  const visited = [];
+  for (let i = 0; i <= expected.length; i += 1) {
+    await page.keyboard.press("Tab");
+    visited.push(await page.evaluate(() => document.activeElement.id));
+  }
+  expect(visited).toEqual([...expected, "new-game"]);
+});
+
+test("the field you're in has a clear outline, also when it's red", async ({ page }) => {
+  const field = page.locator("#c-two-f-four");
+  await expect(field).toHaveCSS("outline-style", "none");
+  await field.fill("7");
+  await field.blur();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.focus();
+  await expect(field).toHaveCSS("outline-style", "solid");
+  await expect(field).toHaveCSS("outline-width", "3px");
+  await expect(field).toHaveCSS("outline-color", "rgb(0, 0, 255)");
+  // Inside the field, where the next cell can't cover it
+  await expect(field).toHaveCSS("outline-offset", "-3px");
+});
